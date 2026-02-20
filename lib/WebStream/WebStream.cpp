@@ -13,7 +13,11 @@ const char* kStreamBoundary =
     "\r\n--"
     "123456789000000000000987654321"
     "\r\n";
-const char* kStreamPart = "Content-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
+const char* kStreamPart =
+    "Content-Type: image/jpeg\r\n"
+    "Content-Length: %u\r\n"
+    "X-Accel-XY: %d,%d\r\n"
+    "X-Flow-XY: %d,%d\r\n\r\n";
 }  // namespace
 
 bool WebStream::initCamera() {
@@ -53,50 +57,40 @@ bool WebStream::initCamera() {
 }
 
 esp_err_t WebStream::streamHandler(httpd_req_t* req) {
+  TelemetryData* sensorData = (TelemetryData*)req->user_ctx;
   camera_fb_t* fb = nullptr;
   esp_err_t res = ESP_OK;
-  char part_buf[64];
-
+  char part_buf[128];
   res = httpd_resp_set_type(req, kStreamContentType);
-  if (res != ESP_OK) {
-    return res;
-  }
-
+  if (res != ESP_OK) return res;
   while (true) {
     fb = esp_camera_fb_get();
     if (fb == nullptr) {
       res = ESP_FAIL;
     } else {
-      if (res == ESP_OK) {
-        size_t hlen = snprintf(part_buf, 64, kStreamPart, fb->len);
+        size_t hlen = snprintf(part_buf, 128, kStreamPart,
+                               fb->len,
+                               sensorData->ax, sensorData->ay,
+                               sensorData->flowX, sensorData->flowY);
         res = httpd_resp_send_chunk(req, part_buf, static_cast<ssize_t>(hlen));
-      }
-      if (res == ESP_OK) {
-        res = httpd_resp_send_chunk(req, (const char*)fb->buf, static_cast<ssize_t>(fb->len));
-      }
-      if (res == ESP_OK) {
-        res = httpd_resp_send_chunk(req, kStreamBoundary, strlen(kStreamBoundary));
-      }
+        if (res == ESP_OK) res = httpd_resp_send_chunk(req, (const char*)fb->buf, static_cast<ssize_t>(fb->len));
+        if (res == ESP_OK) res = httpd_resp_send_chunk(req, kStreamBoundary, strlen(kStreamBoundary));
     }
-
-    if (fb != nullptr) {
-      esp_camera_fb_return(fb);
-      fb = nullptr;
-    }
-
-    if (res != ESP_OK) {
-      break;
-    }
+    if (fb) esp_camera_fb_return(fb);
+    if (res != ESP_OK) break;
   }
   return res;
 }
 
-void WebStream::startServer() {
+void WebStream::startServer(TelemetryData* dataPtr) {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = 80;
-
-  httpd_uri_t stream_uri = {.uri = "/", .method = HTTP_GET, .handler = streamHandler, .user_ctx = nullptr};
-
+  httpd_uri_t stream_uri = {
+    .uri = "/",
+    .method = HTTP_GET,
+    .handler = streamHandler,
+    .user_ctx = dataPtr
+  };
   if (httpd_start(&httpd, &config) == ESP_OK) {
     httpd_register_uri_handler(httpd, &stream_uri);
   }

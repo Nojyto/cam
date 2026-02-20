@@ -27,3 +27,16 @@ The ESP32-CAM has a hardware resistor that selects the antenna.
 
 - **Internal Antenna (Default):** Resistor connects to the on-board squiggly line.
 - **External Antenna:** You must **move the 0-ohm resistor** (next to the IPEX connector) to the position pointing _towards_ the connector.
+GY-6500 Pin,ESP32-CAM Pin,Diagram Label (Reference)
+VCC,3.3V,3.3v (Top Right)
+GND,GND,GND
+SCL,GPIO 15,RTC GPIO15 / HSPI_CS0
+SDA,GPIO 13,RTC GPIO13 / HSPI_ID
+
+PMW3901 Pin,ESP32-CAM Pin,Diagram Label (Reference)
+VCC,3.3V,Shared with GY-6500
+GND,GND,Shared with GY-6500
+MISO,GPIO 2,RTC GPIO12 / HSPI_WP0
+MOSI,GPIO 12,GPIO12 (Top Left)
+SCK,GPIO 14,RTC GPIO14 / HSPI_CLK
+CS,GPIO 0,GPIO0 / CLK1 (Middle Right)
